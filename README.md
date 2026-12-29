@@ -1,2 +1,64 @@
 # eth-swd-swim-probe
 Program and debug STM32 (SWD) and program STM8 (SWIM) over Ethernet. STM32F407 + LAN8720, OpenOCD compatible.
+
+## Status
+| Part | State |
+|---|---|
+| Firmware boots at 168 MHz on STM32F4DISCOVERY (MB997E) | verified on hardware |
+| SWD and CMSIS-DAP logic | verified on a PC against a simulated target |
+| Ethernet at 100 Mbit/s, ping, CMSIS-DAP over TCP | verified on hardware (DM-STF4BB V1.1 with R27 changed to 22 ohm) |
+| DHCP, link-local address, name lookup | written, not yet tested |
+| SWD on real pins | written, not yet tested with a target |
+| SWIM (STM8) | not started |
+
+## Wiring (STM32F4DISCOVERY)
+The DM-STF4BB (STM32F4DIS-BB) base board already connects its LAN8720 to these pins, plus nRST on PE2.
+Only the target needs wires then. PE8 to PE11 are also display data lines there, so leave the display off.
+
+Check R27 on the base board. It is in series with the 50 MHz clock (LAN8720 pin 14 to PA1). The V1.0 schematic
+says 22 ohm, but our V1.1 board had 220 ohm, which delays the clock and corrupts nearly every received frame.
+Replace it with 22 ohm.
+
+| LAN8720 module | Board | | Target | Board |
+|---|---|---|---|---|
+| nINT/REFCLK (50 MHz out) | PA1 | | SWCLK | PE8 |
+| MDIO | PA2 | | SWDIO | PE9 |
+| MDC | PC1 | | nRESET | PE10 |
+| CRS (CRS_DV) | PA7 | | SWIM (reserved) | PE11 |
+| RX0 / RX1 | PC4 / PC5 | | GND | GND |
+| TX_EN | PB11 | | | |
+| TX0 / TX1 | PB12 / PB13 | | | |
+| VCC / GND | 3V / GND | | | |
+
+The probe's I/O runs at the board's own supply (about 3 V) with no level shifting: only connect 3.3 V targets.
+The target needs its own power.
+
+LEDs: green blink = running, red = LAN8720 not answering on MDIO (100 Mbit/s full duplex is then assumed), orange blinking = link, orange on = has an IP address,
+blue = debugger connected.
+
+With a separate LAN8720 module keep the wires short (10 cm or less) and add a second GND wire.
+Keep JP1 and CN3 fitted.
+If frames arrive corrupted the probe resets the PHY and finally falls back to 10 Mbit/s.
+
+## Build and flash
+Needs STM32CubeIDE, STM32CubeProgrammer and the STM32CubeF4 V1.28.3 package.
+
+```powershell
+.\firmware\build.ps1 -Flash
+```
+
+Add `-StaticIp 192.168.1.50` for a fixed address (/24) instead of DHCP.
+
+## Use
+The probe gets its address by DHCP (or picks a 169.254.x.x one) and answers to the name `ETH-PROBE` on Windows.
+See [openocd-eth-probe.cfg](firmware/openocd-eth-probe.cfg). OpenOCD must have the `cmsis-dap backend tcp`
+option; the build shipped with STM32CubeIDE 1.17 does not.
+
+There is no authentication: anyone who can reach TCP port 4441 can control the target. Use a trusted network.
+
+## Test
+```sh
+cd firmware && mkdir -p build
+gcc -std=c11 -DHOST_TEST test/test_dap.c src/dap.c src/swd.c -o build/test_dap && ./build/test_dap
+python test/dap_net.py <probe address>
+```
