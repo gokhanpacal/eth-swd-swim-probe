@@ -15,9 +15,7 @@ Program and debug STM32 (SWD) and program STM8 (SWIM) over Ethernet. STM32F407 +
 The DM-STF4BB (STM32F4DIS-BB) base board already connects its LAN8720 to these pins, plus nRST on PE2.
 Only the target needs wires then. PE8 to PE11 are also display data lines there, so leave the display off.
 
-Check R27 on the base board. It is in series with the 50 MHz clock (LAN8720 pin 14 to PA1). The V1.0 schematic
-says 22 ohm, but our V1.1 board had 220 ohm, which delays the clock and corrupts nearly every received frame.
-Replace it with 22 ohm.
+**R27 on the base board must be 22 ohm**, see [Hardware notes](#hardware-notes).
 
 | LAN8720 module | Board | | Target | Board |
 |---|---|---|---|---|
@@ -39,6 +37,22 @@ blue = debugger connected.
 With a separate LAN8720 module keep the wires short (10 cm or less) and add a second GND wire.
 Keep JP1 and CN3 fitted.
 If frames arrive corrupted the probe resets the PHY and finally falls back to 10 Mbit/s.
+
+## Hardware notes
+Changes and faults found on our boards (STM32F4DISCOVERY MB997E on DM-STF4BB V1.1):
+
+- **R27 changed from 220 ohm to 22 ohm.** R27 is in series with the 50 MHz clock, from LAN8720 pin 14 to PA1.
+  The V1.0 schematic says 22 ohm, but our V1.1 board measured about 220 ohm. The clock then arrives late and RXD1 is misread:
+  the link comes up at 100 Mbit/s, but there is no ping.
+
+  | R27 | Good frames | CRC errors | Ping |
+  |---|---|---|---|
+  | 220 ohm | 0 | 60 | no reply |
+  | 22 ohm | 60 | 0 | 40/40 |
+
+  It still works after a USB power cycle. Measure the resistor, do not trust the marking: "220" means 22 ohm, "221" means 220 ohm.
+- **PA2 (MDIO) header pin had a bad contact.** The LAN8720 did not answer on MDIO (red LED on) until it was repaired.
+- **JP1 (IDD) must be fitted.** Without it the ST-Link works, but the STM32F407 has no power and SWD fails.
 
 ## Build and flash
 Needs STM32CubeIDE, STM32CubeProgrammer and the STM32CubeF4 V1.28.3 package.
