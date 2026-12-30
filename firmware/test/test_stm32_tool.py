@@ -50,6 +50,13 @@ rc, o = run(s, "read", hex(B + 3), "5001", path("d.bin"))
 assert rc == 0 and open(path("d.bin"), "rb").read() == full[3:5004], o
 assert run(s, "reset")[0] == 0 and s.running
 
+# a backup saved as HEX can be written back
+rc, o = run(s, "read", hex(B), "0x10000", path("backup.hex"))
+assert rc == 0, o
+s = SimStm32()
+rc, o = run(s, "flash", path("backup.hex"))
+assert rc == 0 and s.flash == full, o
+
 # refused without touching the chip
 for sim, name, msg in ((SimStm32(), hexfile("c.hex", (B + 65535, b"\1\2")), "outside"),
                        (SimStm32(), hexfile("d.hex", (0x8000, b"\1")), "outside"),
