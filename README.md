@@ -7,7 +7,7 @@ Program and debug STM32 (SWD) and program STM8 (SWIM) over Ethernet. STM32F407 +
 | Firmware boots at 168 MHz on STM32F4DISCOVERY (MB997E) | verified on hardware |
 | SWD and CMSIS-DAP logic | verified on a PC against a simulated target |
 | Ethernet at 100 Mbit/s, ping, CMSIS-DAP over TCP | verified on hardware (DM-STF4BB V1.1 with R27 changed to 22 ohm) |
-| DHCP, link-local address, name lookup | written, not yet tested |
+| DHCP, link-local address, name lookup | address, renewal and name lookup verified with a small test server on a direct cable; link-local address is assigned, but not tested from a PC; not yet tried with a router |
 | SWD on real pins | memory, flash, stepping, breakpoints and watchpoints verified on an STM32F103 clone (Blue Pill), memory up to 2 MHz; OpenOCD not yet tested |
 | SWIM (STM8S programming) | reading, EEPROM and flash writing verified on a real STM8S103F3 |
 
