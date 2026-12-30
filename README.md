@@ -9,7 +9,7 @@ Program and debug STM32 (SWD) and program STM8 (SWIM) over Ethernet. STM32F407 +
 | Ethernet at 100 Mbit/s, ping, CMSIS-DAP over TCP | verified on hardware (DM-STF4BB V1.1 with R27 changed to 22 ohm) |
 | DHCP, link-local address, name lookup | written, not yet tested |
 | SWD on real pins | written, not yet tested with a target |
-| SWIM (STM8) | not started |
+| SWIM (STM8S programming) | reading, EEPROM and flash writing verified on a real STM8S103F3 |
 
 ## Wiring (STM32F4DISCOVERY)
 The DM-STF4BB (STM32F4DIS-BB) base board already connects its LAN8720 to these pins, plus nRST on PE2.
@@ -22,14 +22,20 @@ Only the target needs wires then. PE8 to PE11 are also display data lines there,
 | nINT/REFCLK (50 MHz out) | PA1 | | SWCLK | PE8 |
 | MDIO | PA2 | | SWDIO | PE9 |
 | MDC | PC1 | | nRESET | PE10 |
-| CRS (CRS_DV) | PA7 | | SWIM (reserved) | PE11 |
+| CRS (CRS_DV) | PA7 | | SWIM | PE11 |
 | RX0 / RX1 | PC4 / PC5 | | GND | GND |
 | TX_EN | PB11 | | | |
 | TX0 / TX1 | PB12 / PB13 | | | |
 | VCC / GND | 3V / GND | | | |
 
-The probe's I/O runs at the board's own supply (about 3 V) with no level shifting: only connect 3.3 V targets.
+The probe's I/O runs at the board's own supply (about 3 V) with no level shifting: only connect 3.3 V SWD targets.
 The target needs its own power.
+
+An STM8 needs SWIM, nRESET and GND. SWIM also needs a pull-up of 680 ohm to 1 kohm to the STM8's own supply.
+Without it the line needed 642 ns to rise on our board instead of the 100 ns ST allows, and SWIM did not work.
+Both lines are open drain on 5 V tolerant pins, so a 5 V STM8 is fine, with two conditions:
+- the probe runs firmware 0.2.0 or later (older versions have a pull-up to 3 V on nRESET),
+- the probe is powered before the STM8 and is not switched off while the STM8 has power.
 
 LEDs: green blink = running, red = LAN8720 not answering on MDIO (100 Mbit/s full duplex is then assumed), orange blinking = link, orange on = has an IP address,
 blue = debugger connected.
@@ -68,11 +74,27 @@ The probe gets its address by DHCP (or picks a 169.254.x.x one) and answers to t
 See [openocd-eth-probe.cfg](firmware/openocd-eth-probe.cfg). OpenOCD must have the `cmsis-dap backend tcp`
 option; the build shipped with STM32CubeIDE 1.17 does not.
 
+### STM8
+OpenOCD cannot use SWIM through a CMSIS-DAP probe, so STM8S chips have their own tool. It needs only Python 3:
+
+```sh
+python tools/stm8.py lines                                   # check the wiring, resets the chip
+python tools/stm8.py info                                    # test the connection, writes nothing
+python tools/stm8.py read 0x8000 0x2000 backup.bin
+python tools/stm8.py --part stm8s103f3 flash firmware.hex    # Intel HEX or S-record
+```
+
+Add `--host 192.168.1.50` before the command to use an address. Every command resets the chip.
+`flash` writes only the blocks that differ, verifies them and starts the program.
+Option bytes, read-out protected chips, STM8L and debugging are not supported.
+
 There is no authentication: anyone who can reach TCP port 4441 can control the target. Use a trusted network.
 
 ## Test
 ```sh
 cd firmware && mkdir -p build
-gcc -std=c11 -DHOST_TEST test/test_dap.c src/dap.c src/swd.c -o build/test_dap && ./build/test_dap
+gcc -std=c11 -DHOST_TEST test/test_dap.c src/dap.c src/swd.c src/swim.c -o build/test_dap && ./build/test_dap
+gcc -std=c11 -O2 -DHOST_TEST test/test_swim.c src/dap.c src/swd.c src/swim.c -o build/test_swim && ./build/test_swim
+python test/test_stm8_tool.py build/test_swim
 python test/dap_net.py <probe address>
 ```

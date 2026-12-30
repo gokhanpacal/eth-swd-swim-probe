@@ -35,7 +35,7 @@ set(PROBE_STATIC_IP "" CACHE STRING "Fixed IPv4 address (/24); empty = DHCP")
 
 add_executable(eth_probe
   ${DEV}/Source/Templates/gcc/startup_stm32f407xx.s
-  src/main.c src/eth_netif.c src/dap_tcp.c src/dap.c src/swd.c)
+  src/main.c src/eth_netif.c src/dap_tcp.c src/dap.c src/swd.c src/swim.c)
 
 foreach(t vendor eth_probe)
   target_include_directories(${t} PRIVATE src port)

@@ -151,7 +151,12 @@ uint32_t port_clk_in(void) { return h_clk; }
 void port_dio_dir(uint32_t o) { h_out = o; }
 void port_reset(uint32_t v) { rst = !!v; }
 uint32_t port_reset_in(void) { return rst; }
-static uint32_t now;
+static uint32_t now, cycles;
+/* No STM8 here: the SWIM line just stays high. */
+void port_swim_connect(void) { h_out = 0; }
+void port_swim(uint32_t v) { (void)v; }
+uint32_t port_swim_in(void) { return 1; }
+uint32_t port_cycles(void) { return cycles += 50; }
 uint32_t dap_micros(void) { return now += 1000; }
 void dap_delay_us(uint32_t us) { now += us; }
 
@@ -255,6 +260,9 @@ int main(void)
     CMD(0x05, 0, 1, 0x02); CHECK(N == 3 && R[1] == 0 && R[2] == 7);
     absent = 0;
     CMD(0x07); CHECK(N == 0);
+    CMD(0x81, W32(0x8000), 1, 0); CHECK(N == 2 && R[1] == 4); /* SWIM not connected */
+    CMD(0x80, 1); CHECK(N == 5 && R[1] == 1);                 /* no STM8 */
+    CMD(0x02, 1);
     CMD(0x55); CHECK(N == 1 && R[0] == 0xFF);
     CMD(0x7F, 1, 0x7F, 1, 0); CHECK(N == 1 && R[0] == 0xFF); /* a bad batch is refused as a whole */
     CHECK(contention == 0);

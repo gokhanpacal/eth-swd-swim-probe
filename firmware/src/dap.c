@@ -1,7 +1,8 @@
-/* CMSIS-DAP command processor (SWD only). */
+/* CMSIS-DAP command processor: SWD, plus vendor commands for STM8 SWIM. */
 #include "dap.h"
 #include "swd.h"
 #include "swd_port.h"
+#include "swim.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -11,6 +12,14 @@ enum {
     ID_TRANSFER_ABORT = 0x07, ID_WRITE_ABORT = 0x08, ID_DELAY = 0x09,
     ID_RESET_TARGET = 0x0A, ID_SWJ_PINS = 0x10, ID_SWJ_CLOCK = 0x11,
     ID_SWJ_SEQUENCE = 0x12, ID_SWD_CONFIGURE = 0x13, ID_SWD_SEQUENCE = 0x1D,
+    /* Vendor commands. Each answers with a swim_status byte, then:
+     *   CONNECT u8 flags (1 = high speed)  -> u8 SWIM_CSR, u16 SWIM clock in kHz
+     *   READ    u32 address, u16 count     -> the data, only if the status is 0
+     *   WRITE   u32 address, u16 count, data -> u16 bytes written
+     *   RESET   (runs the program, ends the connection)
+     *   LINES   (wiring check)             -> u32 SWIM rise in ns, u32 nRESET rise in us */
+    ID_SWIM_CONNECT = 0x80, ID_SWIM_READ = 0x81, ID_SWIM_WRITE = 0x82, ID_SWIM_RESET = 0x83,
+    ID_SWIM_LINES = 0x84,
     ID_QUEUE = 0x7E, ID_EXECUTE = 0x7F, ID_INVALID = 0xFF,
 };
 #define DAP_OK 0x00
@@ -59,6 +68,7 @@ void dap_init(const char *serial)
 
 void dap_release(void)
 {
+    swim_disconnect();
     swd_disconnect();
     connected = false;
     swd_cfg = (struct swd_config){.turnaround = 1};
@@ -86,7 +96,7 @@ static void info(struct in *in, struct out *out)
     case 0x02: s = "Ethernet CMSIS-DAP"; break;
     case 0x03: s = serial_no; break;
     case 0x04: s = "2.1.0"; break;
-    case 0x09: s = "0.1.0"; break;
+    case 0x09: s = "0.3.1"; break;
     case 0xF0: put8(out, 1); put8(out, 0x01 | 0x10); return; /* SWD, atomic commands */
     case 0xFE: put8(out, 1); put8(out, DAP_PACKET_COUNT); return;
     case 0xFF:
@@ -251,9 +261,9 @@ static void swj_pins(struct in *in, struct out *out)
             port_clk(val & 0x01);
         if (sel & 0x02)
             port_dio((val >> 1) & 1);
-        if (sel & 0x80)
-            port_reset(val & 0x80);
     }
+    if ((connected || swim_connected()) && (sel & 0x80))
+        port_reset(val & 0x80);
     if (wait > 3000000)
         wait = 3000000;
     uint32_t start = dap_micros(), pins;
@@ -306,6 +316,66 @@ static void swd_sequence(struct in *in, struct out *out)
         *status = DAP_ERR;
 }
 
+static void swim_cmd(uint8_t id, struct in *in, struct out *out)
+{
+    uint8_t *status = out->p;
+    put8(out, 0);
+    if (id == ID_SWIM_CONNECT) {
+        uint32_t flags = get8(in);
+        uint8_t csr;
+        if (in->bad || out->end - out->p < 3) {
+            in->bad = true;
+            return;
+        }
+        dap_release();
+        *status = swim_connect(flags & 1, &csr);
+        uint32_t khz = swim_clock_khz();
+        put8(out, csr);
+        put8(out, khz);
+        put8(out, khz >> 8);
+        return;
+    }
+    if (id == ID_SWIM_RESET) {
+        if (!out->bad)
+            *status = swim_reset_run();
+        return;
+    }
+    if (id == ID_SWIM_LINES) {
+        uint32_t swim, reset;
+        if (out->end - out->p < 8) {
+            out->bad = true;
+            return;
+        }
+        dap_release();
+        swim_lines(&swim, &reset);
+        put32(out, swim);
+        put32(out, reset);
+        return;
+    }
+    uint32_t addr = get32(in), n = get16(in);
+    if (in->bad || out->bad || addr > 0xFFFFFF || n > 0x1000000 - addr) {
+        in->bad = true;
+    } else if (id == ID_SWIM_READ) {
+        if (n > (size_t)(out->end - out->p)) {
+            out->bad = true;
+            return;
+        }
+        *status = swim_read(addr, out->p, n);
+        if (*status == SWIM_OK)
+            out->p += n;
+    } else {
+        size_t done;
+        if (n > (size_t)(in->end - in->p) || out->end - out->p < 2) {
+            in->bad = true;
+            return;
+        }
+        *status = swim_write(addr, in->p, n, &done);
+        in->p += n;
+        put8(out, done);
+        put8(out, done >> 8);
+    }
+}
+
 static void run(struct in *in, struct out *out, bool nested)
 {
     uint8_t id = get8(in);
@@ -321,6 +391,8 @@ static void run(struct in *in, struct out *out, bool nested)
         uint8_t port = get8(in);
         bool ok = !in->bad && port <= 1; /* default or SWD */
         if (ok) {
+            if (swim_connected())
+                swim_disconnect();
             swd_connect();
             connected = true;
         }
@@ -377,6 +449,11 @@ static void run(struct in *in, struct out *out, bool nested)
         break;
     }
     case ID_SWD_SEQUENCE: swd_sequence(in, out); break;
+    case ID_SWIM_CONNECT:
+    case ID_SWIM_READ:
+    case ID_SWIM_WRITE:
+    case ID_SWIM_RESET:
+    case ID_SWIM_LINES: swim_cmd(id, in, out); break;
     case ID_QUEUE: /* the network already queues, so run it right away */
     case ID_EXECUTE:
         if (nested) {
