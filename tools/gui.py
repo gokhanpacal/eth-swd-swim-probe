@@ -16,47 +16,26 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 
 import stm8
 import stm32
+from gui_texts import TEXTS, translate_error
 from stm8 import Error, TcpLink
 
-# Everything the window says. For another language add a table with the same keys.
-TEXTS = {"en": {
-    "title": "ETH Probe",
-    "subtitle": "STM8 and STM32 programmer",
-    "light": "Light", "dark": "Dark",
-    "address": "Probe name or IP address",
-    "chip": "Chip", "auto": "Detected automatically (STM32F1)",
-    "selected": "STM8 (set to {part})",
-    "detect": "Test connection",
-    "file": "Firmware file", "choose": "Choose file", "no_file": "No file selected",
-    "file_info": "{size:,} bytes, 0x{lo:0{w}X} to 0x{hi:0{w}X}",
-    "flash": "Program", "backup": "Back up chip", "reset": "Reset chip",
-    "log": "Activity",
-    "ready": "Ready",
-    "detecting": "Connecting to the chip", "flashing": "Programming", "reading": "Reading the chip",
-    "resetting": "Resetting the chip",
-    "detected": "Connected to {name}", "flashed": "Programmed and verified",
-    "same": "The chip already holds this program", "saved": "Backup saved", "was_reset": "Chip restarted",
-    "failed": "Failed",
-    "log_probe": "Probe firmware {v}",
-    "log_chip": "{name}, {flash} KB flash, read-out {ro}", "open": "open", "protected": "protected",
-    "log_flash": "{n} of {total} {unit} changed, written and verified in {s:.1f} s",
-    "blocks": "blocks", "pages": "pages",
-    "log_saved": "{n:,} bytes saved to {file}",
-    "log_reset": "The program in the chip was restarted",
-    "need_file": "Choose a firmware file first",
-    "need_host": "Enter the probe's name or IP address",
-    "not_found": "The probe \"{host}\" was not found. Check the name or use its IP address",
-    "no_probe": "The probe at \"{host}\" does not answer. Check its power and the network cable",
-    "lost": "The connection to the probe was lost",
-    "busy_close": "The chip is being accessed. Closing now can leave it with an incomplete program. Close anyway?",
-    "types_fw": "Firmware (HEX, S-record)", "types_all": "All files", "types_hex": "Intel HEX",
-}}
 LANG = "en"
 
 
 def tr(key, **kw):
     s = TEXTS[LANG][key]
     return s.format(**kw) if kw else s
+
+
+def set_language(lang):
+    global LANG
+    LANG = lang if lang in TEXTS else "en"
+
+
+def number(v):
+    """1234 or 1.5 the way the language writes it."""
+    s = f"{v:,}" if isinstance(v, int) else f"{v:,.1f}"
+    return s.translate({ord(","): tr("thousands"), ord("."): tr("decimal")})
 
 
 THEMES = {
@@ -73,7 +52,7 @@ SETTINGS = os.path.join(os.path.expanduser("~"), ".eth-probe-gui.json")
 # ---- work on the chip, without any window code ----
 
 class Stm8Chip:
-    unit, width = "blocks", 4
+    log_key = "log_blocks"
 
     def __init__(self, link, part):
         self.t, self.part = stm8.Stm8(link), part
@@ -107,7 +86,7 @@ class Stm8Chip:
 
 
 class Stm32Chip:
-    unit, width = "pages", 8
+    log_key = "log_pages"
 
     def __init__(self, link, part=None):
         self.t = stm32.Stm32(link)
@@ -182,26 +161,26 @@ def mix(a, b, t):
 
 class Rounded(tk.Canvas):
     """Canvas with a filled rounded rectangle. Tk has no smooth edges, so the corners are images."""
-    corners = {}
-
     def __init__(self, parent, fill, back, radius, **kw):
         super().__init__(parent, bg=back, highlightthickness=0, bd=0, **kw)
         self.fill, self.back, self.radius = fill, back, radius
         self.bind("<Configure>", lambda e: self.paint())
 
     def corner(self, fill):
-        key, r = (str(self.winfo_toplevel()), fill, self.back, self.radius), self.radius
-        if key not in self.corners:
+        key, r, top = (fill, self.back, self.radius), self.radius, self.winfo_toplevel()
+        if not hasattr(top, "corners"):
+            top.corners = {}  # images belong to their window
+        if key not in top.corners:
             cover = [[sum((r - x - (i + .5) / 4) ** 2 + (r - y - (j + .5) / 4) ** 2 <= r * r
                           for i in range(4) for j in range(4)) / 16 for x in range(r)] for y in range(r)]
             images = []
             for fx, fy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
-                img = tk.PhotoImage(master=self.winfo_toplevel(), width=r, height=r)
+                img = tk.PhotoImage(master=top, width=r, height=r)
                 img.put(" ".join("{" + " ".join(mix(self.back, fill, c) for c in row[::fx]) + "}"
                                  for row in cover[::fy]))
                 images.append(img)
-            self.corners[key] = images
-        return self.corners[key]
+            top.corners[key] = images
+        return top.corners[key]
 
     def paint(self):
         w, h, r, f = self.winfo_width(), self.winfo_height(), self.radius, self.fill
@@ -288,6 +267,7 @@ class App:
             s = s if isinstance(s, dict) else {}
         except (OSError, ValueError):
             s = {}
+        set_language(s.get("language"))
         self.theme = s.get("theme") if s.get("theme") in THEMES else "dark"
         self.family = s.get("chip") if s.get("chip") in CHIPS else "STM8S"
         self.host = tk.StringVar(root, str(s.get("host", "ETH-PROBE")))
@@ -332,6 +312,13 @@ class App:
         self.label(names, tr("subtitle"), self.f, "dim", "bg").pack(anchor="w")
         Button(self, top, tr("light" if self.theme == "dark" else "dark"), self.toggle_theme, c["bg"],
                small=True).pack(side="right", anchor="n")
+        box = Rounded(top, c["card"], c["bg"], self.px(8), height=self.px(30), width=self.px(108))
+        box.pack(side="right", anchor="n", padx=(0, self.px(8)))
+        self.lang_box = ttk.Combobox(box, values=[t["language"] for t in TEXTS.values()], font=self.f_small,
+                                     state="readonly", style="Lang.TCombobox")
+        self.lang_box.set(tr("language"))
+        self.lang_box.place(x=self.px(4), rely=0.5, anchor="w", relwidth=1, width=-self.px(8), height=self.px(26))
+        self.lang_box.bind("<<ComboboxSelected>>", lambda e: self.choose_language(self.lang_box.current()))
 
         card = Card(self, f)
         card.pack(fill="x", pady=(0, gap))
@@ -402,6 +389,7 @@ class App:
                                wrap="word", height=1, state="disabled", selectbackground=c["accent"],
                                selectforeground=c["on_accent"], spacing3=self.px(3))
         self.log_box.pack(fill="both", expand=True)
+        self.log_box.bind("<Configure>", lambda e: self.log_box.see("end"))
         self.show_family()
         self.show_file()
         self.show_log()
@@ -413,13 +401,17 @@ class App:
     def style(self):
         c, s = self.c, ttk.Style(self.root)
         s.theme_use("clam")
-        s.configure("Probe.TCombobox", fieldbackground=c["field"], background=c["field"], foreground=c["text"],
-                    arrowcolor=c["text"], bordercolor=c["field"], lightcolor=c["field"], darkcolor=c["field"],
-                    padding=self.px(8), arrowsize=self.px(14))
-        s.map("Probe.TCombobox", fieldbackground=[("readonly", c["field"])], background=[("active", c["hover"])],
-              foreground=[("disabled", c["off"]), ("readonly", c["text"])],
-              selectbackground=[("readonly", c["field"])], selectforeground=[("readonly", c["text"])],
-              bordercolor=[("focus", c["accent"])], arrowcolor=[("disabled", c["off"])])
+        for name, fill, pad, arrow in (("Probe", c["field"], 8, 14), ("Lang", c["card"], 3, 12)):
+            name += ".TCombobox"
+            s.configure(name, fieldbackground=fill, background=fill, foreground=c["text"], arrowcolor=c["text"],
+                        bordercolor=fill, lightcolor=fill, darkcolor=fill, padding=self.px(pad),
+                        arrowsize=self.px(arrow))
+            s.map(name, fieldbackground=[("readonly", fill), ("disabled", fill)],
+                  background=[("active", c["hover"])],
+                  foreground=[("disabled", c["off"]), ("readonly", c["text"])],
+                  selectbackground=[("readonly", fill), ("disabled", fill)],
+                  selectforeground=[("disabled", c["off"]), ("readonly", c["text"])],
+                  bordercolor=[("focus", c["accent"])], arrowcolor=[("disabled", c["off"])])
         for k, v in (("background", c["field"]), ("foreground", c["text"]), ("selectBackground", c["accent"]),
                      ("selectForeground", c["on_accent"]), ("font", self.f)):
             self.root.option_add("*TCombobox*Listbox." + k, v)
@@ -438,8 +430,9 @@ class App:
     def show_file(self):
         self.file_name.configure(text=os.path.basename(self.file) if self.file else tr("no_file"))
         lo, hi = (min(self.image), max(self.image)) if self.image else (0, 0)
-        self.file_note.configure(text=tr("file_info", size=len(self.image), lo=lo, hi=hi, w=8 if hi > 0xFFFF else 4)
-                                 if self.image else tr("types_fw"))
+        digits = 8 if hi > 0xFFFF else 4
+        self.file_note.configure(text=tr("file_info", size=number(len(self.image)), lo=f"0x{lo:0{digits}X}",
+                                         hi=f"0x{hi:0{digits}X}") if self.image else tr("types_fw"))
 
     def show_state(self):
         c = self.c
@@ -452,7 +445,8 @@ class App:
                   *self.families.values()):
             w.set(enabled=not self.busy)
         self.flash_button.set(enabled=not self.busy and self.image is not None)
-        self.part_box.configure(state="disabled" if self.busy else "readonly")
+        for w in (self.part_box, self.lang_box):
+            w.configure(state="disabled" if self.busy else "readonly")
         self.host_entry.configure(state="disabled" if self.busy else "normal")
 
     def show_log(self):
@@ -475,6 +469,13 @@ class App:
 
     def toggle_theme(self):
         self.theme = "light" if self.theme == "dark" else "dark"
+        self.build()
+
+    def choose_language(self, index):
+        set_language(list(TEXTS)[index])
+        # the last result was written in the old language; it is still in the activity list
+        self.state, self.message, self.done = "ready", tr("ready"), 0.0
+        self.root.title(tr("title"))
         self.build()
 
     def choose_family(self, name):
@@ -519,8 +520,8 @@ class App:
         def job(chip, progress):
             t = time.monotonic()
             n, total = chip.flash(image, progress)
-            return tr("flashed" if n else "same"), tr("log_flash", n=n, total=total, unit=tr(chip.unit),
-                                                      s=time.monotonic() - t)
+            return tr("flashed" if n else "same"), tr(chip.log_key, n=n, total=total,
+                                                      s=number(time.monotonic() - t))
         self.start("flashing", job)
 
     def backup(self):
@@ -534,7 +535,7 @@ class App:
         def job(chip, progress):
             parts = chip.backup(progress)
             stm8.save(path, parts)
-            return tr("saved"), tr("log_saved", n=sum(len(d) for _, d in parts), file=path)
+            return tr("saved"), tr("log_saved", n=number(sum(len(d) for _, d in parts)), file=path)
         self.start("reading", job)
 
     def reset(self):
@@ -548,12 +549,13 @@ class App:
                                                  default="no"):
             return
         self.save_settings()
+        self.root.after_cancel(self.timer)
         self.root.destroy()
 
     def save_settings(self):
         try:
             with open(self.settings, "w", encoding="utf-8") as f:
-                json.dump(dict(theme=self.theme, chip=self.family, host=self.host.get().strip(),
+                json.dump(dict(theme=self.theme, language=LANG, chip=self.family, host=self.host.get().strip(),
                                part=self.part.get()), f)
         except OSError:
             pass
@@ -561,6 +563,7 @@ class App:
     # ---- background work ----
 
     def fail(self, text):
+        text = translate_error(LANG, text)
         text = text[:1].upper() + text[1:]
         self.set_state("bad", text)
         self.log(f"{tr('failed')}: {text}")
@@ -614,7 +617,7 @@ class App:
         if progress is not None:
             self.done = progress
             self.show_state()
-        self.root.after(40, self.poll)
+        self.timer = self.root.after(40, self.poll)
 
 
 def main():

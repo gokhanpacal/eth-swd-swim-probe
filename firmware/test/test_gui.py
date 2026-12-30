@@ -1,10 +1,10 @@
 """Drives tools/gui.py against the simulated chips: python test_gui.py <test_swim program>"""
-import os, struct, subprocess, sys, tempfile, time
+import ast, os, re, struct, subprocess, sys, tempfile, time
 import tkinter as tk
 
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [here, os.path.join(here, "..", "..", "tools")]
-import gui, stm8
+import gui, gui_texts, stm8
 from sim_stm32 import SimStm32
 
 
@@ -110,7 +110,77 @@ root = tk.Tk()
 app = gui.App(root, settings=path("s.json"))
 assert (app.theme, app.family, app.host.get()) == ("light", "STM32F1", "10.0.0.5")
 app.close()
-assert all(t.keys() == gui.TEXTS["en"].keys() for t in gui.TEXTS.values())
+
+# every language has every text with the same placeholders, and every error of the tools is translated
+fields = lambda s: sorted(re.findall(r"\{\w+\}", s))
+for lang, t in gui.TEXTS.items():
+    assert t.keys() == gui.TEXTS["en"].keys(), lang
+    assert all(fields(v) == fields(gui.TEXTS["en"][k]) for k, v in t.items()), lang
+    assert lang == "en" or all(fields(v) == fields(en) for en, v in gui_texts.ERRORS[lang].items()), lang
+
+
+def messages(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node.value
+    elif isinstance(node, ast.JoinedStr):
+        yield "".join(v.value if isinstance(v, ast.Constant) else "7F" for v in node.values)
+    elif isinstance(node, ast.IfExp):
+        yield from messages(node.body)
+        yield from messages(node.orelse)
+    elif isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "get":
+        yield from messages(node.args[1])
+
+
+found = set(stm8.STATUS.values())
+for name in ("stm8", "stm32", "gui"):
+    with open(os.path.join(here, "..", "..", "tools", name + ".py"), encoding="utf-8") as f:
+        for n in ast.walk(ast.parse(f.read())):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Error":
+                found.update(messages(n.args[0]))
+            elif isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "_until":
+                found.update(messages(n.args[3]))
+assert len(found) > 25
+for lang in gui_texts.ERRORS:
+    for m in found:
+        assert gui_texts.translate_error(lang, m) != m, (lang, m)
+
+# all languages fit at the smallest window size, and the choice survives a restart
+root = tk.Tk()
+app = gui.App(root, settings=path("l.json"))
+assert gui.LANG == "en"
+root.geometry(f"{app.px(560)}x{app.px(660)}")
+
+
+def overflowing(w):
+    bad = []
+    for c in w.winfo_children():
+        if isinstance(c, gui.Button) and c.font.measure(c.text) > c.winfo_width() - app.px(12):
+            bad.append(c.text)
+        if isinstance(c, tk.Label) and not c.cget("wraplength") and c is not app.file_name and \
+                c.winfo_ismapped() and c.winfo_reqwidth() > c.winfo_width():
+            bad.append(c.cget("text"))
+        bad += overflowing(c)
+    return bad
+
+
+for i, lang in enumerate(gui.TEXTS):
+    app.choose_language(i)
+    app.load_file(path("c.hex"))
+    for family in gui.CHIPS:
+        app.choose_family(family)
+        root.update()
+        root.update()
+        assert app.lang_box.get() == gui.TEXTS[lang]["language"] and not overflowing(root), (lang, overflowing(root))
+app.choose_language(list(gui.TEXTS).index("tr"))
+app.load_file(path("x.hex"))
+assert "1. satır" in app.message, app.message
+root.update()
+assert app.log_box.yview()[1] == 1  # the newest line is visible
+app.close()
+root = tk.Tk()
+app = gui.App(root, settings=path("l.json"))
+assert gui.LANG == "tr" and app.message == "Hazır"
+app.close()
 swim.p.stdin.close()
 swim.p.wait(5)
 print("GUI test passed")

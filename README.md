@@ -94,8 +94,8 @@ Programs, backs up and resets STM8S and STM32F1 chips. It needs only Python 3 wi
 python tools/gui.py
 ```
 
-A backup is an Intel HEX file that can be programmed back. All texts are in one table at the top of
-[gui.py](tools/gui.py); add a table there for another language (the chip errors come from the tools below).
+A backup is an Intel HEX file that can be programmed back. The window speaks English, Turkish, German, French and
+Spanish; choose the language at the top. To add one, add its texts to [gui_texts.py](tools/gui_texts.py).
 
 ### STM32F1 on the command line
 ```sh
