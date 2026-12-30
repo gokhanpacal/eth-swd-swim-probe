@@ -64,6 +64,9 @@ class TcpLink:
             raise Error("bad answer from the probe")
         return self._recv(n)
 
+    def close(self):
+        self.s.close()
+
 
 class Stm8:
     def __init__(self, link):
@@ -202,6 +205,23 @@ def load(path):
     if not ended:
         raise Error(f"{path}: no end record, the file looks cut off")
     return image
+
+
+def save(path, parts):
+    """Writes [(address, bytes)] as Intel HEX, so that load() can read it back."""
+    def rec(addr, typ, data):
+        b = bytes([len(data), addr >> 8 & 0xFF, addr & 0xFF, typ]) + data
+        return ":" + (b + bytes([-sum(b) & 0xFF])).hex().upper() + "\n"
+    with open(path, "w", encoding="ascii", newline="\n") as f:
+        high = 0
+        for start, data in parts:
+            for i in range(0, len(data), 16):
+                a = start + i
+                if a >> 16 != high:
+                    high = a >> 16
+                    f.write(rec(0, 4, high.to_bytes(2, "big")))
+                f.write(rec(a, 0, data[i:i + 16]))
+        f.write(rec(0, 1, b""))
 
 
 def main(argv=None, link=None):

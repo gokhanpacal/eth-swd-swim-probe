@@ -10,6 +10,7 @@ Program and debug STM32 (SWD) and program STM8 (SWIM) over Ethernet. STM32F407 +
 | DHCP, link-local address, name lookup | address, renewal and name lookup verified with a small test server on a direct cable; link-local address is assigned, but not tested from a PC; not yet tried with a router |
 | SWD on real pins | memory, flash, stepping, breakpoints and watchpoints verified on an STM32F103 clone (Blue Pill), memory up to 2 MHz; OpenOCD not yet tested |
 | SWIM (STM8S programming) | reading, EEPROM and flash writing, and loading and running a full program verified on a real STM8S103F3 |
+| Window and command line tools for STM8S and STM32F1 | reading, programming, backup and restore verified on a real STM8S103F3 and an STM32F103 clone (Blue Pill) |
 
 ## Wiring (STM32F4DISCOVERY)
 The DM-STF4BB (STM32F4DIS-BB) base board already connects its LAN8720 to these pins, plus nRST on PE2.
@@ -74,7 +75,28 @@ The probe gets its address by DHCP (or picks a 169.254.x.x one) and answers to t
 See [openocd-eth-probe.cfg](firmware/openocd-eth-probe.cfg). OpenOCD must have the `cmsis-dap backend tcp`
 option; the build shipped with STM32CubeIDE 1.17 does not.
 
-### STM8
+### Window
+Programs, backs up and resets STM8S and STM32F1 chips. It needs only Python 3 with Tkinter, not OpenOCD:
+
+```sh
+python tools/gui.py
+```
+
+A backup is an Intel HEX file that can be programmed back. All texts are in one table at the top of
+[gui.py](tools/gui.py); add a table there for another language (the chip errors come from the tools below).
+
+### STM32F1 on the command line
+```sh
+python tools/stm32.py info                                   # identify the chip, does not reset it
+python tools/stm32.py read 0x08000000 0x10000 backup.bin
+python tools/stm32.py flash firmware.hex                     # Intel HEX or S-record
+```
+
+`flash` erases and writes only the pages that differ, verifies them and starts the program. Up to 512 KB.
+Other STM32 families, option bytes and read-out protected chips are not supported.
+There is no connect under reset: a program that turns SWD off must be stopped with BOOT0 first.
+
+### STM8 on the command line
 OpenOCD cannot use SWIM through a CMSIS-DAP probe, so STM8S chips have their own tool. It needs only Python 3:
 
 ```sh
@@ -96,5 +118,7 @@ cd firmware && mkdir -p build
 gcc -std=c11 -DHOST_TEST test/test_dap.c src/dap.c src/swd.c src/swim.c -o build/test_dap && ./build/test_dap
 gcc -std=c11 -O2 -DHOST_TEST test/test_swim.c src/dap.c src/swd.c src/swim.c -o build/test_swim && ./build/test_swim
 python test/test_stm8_tool.py build/test_swim
+python test/test_stm32_tool.py
+python test/test_gui.py build/test_swim
 python test/dap_net.py <probe address>
 ```
