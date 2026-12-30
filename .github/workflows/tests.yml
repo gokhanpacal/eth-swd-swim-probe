@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Simulated chips on Linux
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tkinter and a virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb xauth
+      - name: Build the tests
+        run: |
+          mkdir -p build
+          gcc -std=c11 -DHOST_TEST test/test_dap.c src/dap.c src/swd.c src/swim.c -o build/test_dap
+          gcc -std=c11 -O2 -DHOST_TEST test/test_swim.c src/dap.c src/swd.c src/swim.c -o build/test_swim
+      - name: CMSIS-DAP and SWD
+        run: ./build/test_dap
+      - name: SWIM
+        run: ./build/test_swim
+      - name: STM8 tool
+        run: /usr/bin/python3 test/test_stm8_tool.py build/test_swim
+      - name: STM32 tool
+        run: /usr/bin/python3 test/test_stm32_tool.py
+      - name: Window
+        run: xvfb-run -a /usr/bin/python3 test/test_gui.py build/test_swim

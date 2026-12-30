@@ -1,6 +1,7 @@
 <p align="center"><img src="docs/banner.svg" alt="ETH Probe: a PC programs and debugs STM32 and STM8 chips over Ethernet" width="100%"></p>
 
 <p align="center">
+  <a href="https://github.com/gokhanpacal/eth-swd-swim-probe/actions/workflows/tests.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/gokhanpacal/eth-swd-swim-probe/tests.yml?branch=main&style=for-the-badge&label=Tests"></a>
   <img alt="MCU: STM32F407" src="https://img.shields.io/badge/MCU-STM32F407-38bdf8?style=for-the-badge">
   <img alt="Ethernet: 100 Mbit/s" src="https://img.shields.io/badge/Ethernet-100_Mbit%2Fs-34d399?style=for-the-badge">
   <img alt="CMSIS-DAP over TCP" src="https://img.shields.io/badge/CMSIS--DAP-over_TCP-fbbf24?style=for-the-badge">
