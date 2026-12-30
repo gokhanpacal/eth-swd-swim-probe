@@ -51,7 +51,10 @@ static inline void port_init(void)
 {
     __HAL_RCC_GPIOE_CLK_ENABLE();
     port_disconnect();
-    GPIOE->OSPEEDR |= (3u << (P_CLK * 2)) | (3u << (P_DIO * 2)) | (2u << (P_SWIM * 2));
+    /* Medium speed for SWD: with the fastest edges SWD failed now and then while
+     * an Ethernet frame arrived. */
+    GPIOE->OSPEEDR = (GPIOE->OSPEEDR & ~((3u << (P_CLK * 2)) | (3u << (P_DIO * 2)))) |
+                     (1u << (P_CLK * 2)) | (1u << (P_DIO * 2)) | (2u << (P_SWIM * 2));
     GPIOE->OTYPER |= 1u << P_RST | 1u << P_SWIM;
     /* Weak pull-up on SWDIO only; targets have their own on nRESET. */
     GPIOE->PUPDR = (GPIOE->PUPDR & ~((3u << (P_DIO * 2)) | (3u << (P_RST * 2)) | (3u << (P_SWIM * 2)))) |
