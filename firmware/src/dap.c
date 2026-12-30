@@ -96,7 +96,7 @@ static void info(struct in *in, struct out *out)
     case 0x02: s = "Ethernet CMSIS-DAP"; break;
     case 0x03: s = serial_no; break;
     case 0x04: s = "2.1.0"; break;
-    case 0x09: s = "0.3.1"; break;
+    case 0x09: s = "0.3.2"; break;
     case 0xF0: put8(out, 1); put8(out, 0x01 | 0x10); return; /* SWD, atomic commands */
     case 0xFE: put8(out, 1); put8(out, DAP_PACKET_COUNT); return;
     case 0xFF:

@@ -6,6 +6,9 @@
 #define CPU_HZ 168000000u
 #define EDGE_OVERHEAD 14u /* approx. CPU cycles per half period without delay */
 #define LOOP_CYCLES 4u
+/* An STM32F103 clone (IDCODE 0x2BA01477) does not answer the next request when
+ * it comes less than 2 clocks after an AP write. */
+#define AP_WRITE_IDLE 4u
 
 struct swd_config swd_cfg = {.turnaround = 1};
 static uint32_t delay_loops;
@@ -87,7 +90,10 @@ uint8_t swd_transfer(uint8_t req, uint32_t *data)
             swd_write_bits(*data, 32);
             swd_write_bits((uint32_t)__builtin_parity(*data), 1);
         }
-        for (uint32_t n = swd_cfg.idle_cycles; n;) {
+        uint32_t n = swd_cfg.idle_cycles;
+        if ((req & SWD_AP) && !is_read && n < AP_WRITE_IDLE)
+            n = AP_WRITE_IDLE;
+        while (n) {
             uint32_t k = n > 32 ? 32 : n;
             swd_write_bits(0, k);
             n -= k;

@@ -13,6 +13,7 @@ static int fails, checks;
 enum { LOCKED, IDLE, REQ, RUN };
 static uint32_t h_clk = 1, h_dio = 1, h_out, t_out, t_dio, rst = 1, contention;
 static int st, ones, bitn, waits, faults, bad_parity, absent, transfers;
+static int ap_busy; /* idle clocks still needed after an AP write, as a real STM32F103 clone does */
 static uint32_t req, ack, shift, sel, tar, rdbuff, ctrl, aborts, mem[256];
 
 static uint32_t ap_read(uint32_t a)
@@ -67,6 +68,7 @@ static void rising(void)
     if (ones >= 50) { /* line reset; the next start bit counts after a low */
         st = LOCKED;
         t_out = 0;
+        ap_busy = 0;
         bitn = -1;
         return;
     }
@@ -78,7 +80,14 @@ static void rising(void)
         return;
     }
     if (st == IDLE) {
+        if (h_out && !d && ap_busy)
+            ap_busy--;
         if (h_out && d) {
+            if (ap_busy) {
+                st = LOCKED;
+                bitn = 0;
+                return;
+            }
             st = REQ;
             req = 1;
             bitn = 1;
@@ -129,6 +138,8 @@ static void rising(void)
         else if (n == 37) {
             if (d == (uint32_t)__builtin_parity(shift))
                 reg_write(req, shift);
+            if (req & 1)
+                ap_busy = 2;
             st = IDLE;
         }
     }
