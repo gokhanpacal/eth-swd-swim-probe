@@ -98,6 +98,19 @@ OpenOCD as above and the compiler from STM32CubeIDE.
 The probe is found by the name `ETH-PROBE`; to use an address change [openocd-eth-probe.cfg](firmware/openocd-eth-probe.cfg).
 The setup was verified with the extension's debug adapter on a Blue Pill clone, driven by a script instead of the VS Code window.
 
+### STM32CubeIDE
+The same example works in STM32CubeIDE. Its ST-LINK debug configurations cannot use this probe; "GDB Hardware Debugging" can.
+
+1. File > Import > Existing Projects into Workspace, choose [examples/bluepill](examples/bluepill).
+2. Project > Build All (needed once before the first start).
+3. Start OpenOCD in a terminal and leave it running: `powershell -ExecutionPolicy Bypass -File examples\bluepill\openocd.ps1`.
+   It uses the paths and IDCODE in `.vscode/settings.json`.
+4. Run > Debug Configurations > GDB Hardware Debugging > "bluepill over Ethernet" > Debug.
+
+For your own project, duplicate that configuration and change the project and the .elf file on its Main tab; another
+STM32 family also needs its OpenOCD target file. Verified with STM32CubeIDE 1.17 on a Blue Pill clone: build, load,
+stop at `main`, stepping, variables, run and pause.
+
 ### Window
 Programs, backs up and resets STM8S and STM32F1 chips. It needs only Python 3 with Tkinter, not OpenOCD:
 
