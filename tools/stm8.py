@@ -3,7 +3,7 @@
     python stm8.py lines
     python stm8.py info
     python stm8.py --part stm8s103f3 flash firmware.hex
-    python stm8.py read 0x8000 0x2000 dump.bin
+    python stm8.py read 0x8000 0x2000 backup.hex
     python stm8.py reset
 
 flash takes Intel HEX or S-record files. Every command resets the target.
@@ -244,6 +244,15 @@ def report(diff, total):
     return 1
 
 
+def save_read(path, addr, data):
+    """Saves memory as Intel HEX, which flash can write back, or as plain binary."""
+    if path.lower().endswith((".hex", ".ihx")):
+        save(path, [(addr, data)])
+    else:
+        with open(path, "wb") as f:
+            f.write(data)
+
+
 def main(argv=None, link=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--host", default="ETH-PROBE", help="probe name or IP address (default: %(default)s)")
@@ -253,7 +262,7 @@ def main(argv=None, link=None):
     c = p.add_subparsers(dest="cmd", required=True)
     c.add_parser("lines", help="check the wiring: how fast SWIM and NRST rise after a low pulse")
     c.add_parser("info", help="test the connection, writes nothing")
-    r = c.add_parser("read", help="save memory to a binary file")
+    r = c.add_parser("read", help="save memory to a file: Intel HEX if it ends in .hex or .ihx, else binary")
     r.add_argument("address", type=lambda s: int(s, 0))
     r.add_argument("length", type=lambda s: int(s, 0))
     r.add_argument("file")
@@ -281,8 +290,7 @@ def main(argv=None, link=None):
                 print(f"vectors    {t.read(FLASH, 8).hex(' ')}")
             elif a.cmd == "read":
                 data = t.read(a.address, a.length)
-                with open(a.file, "wb") as out:
-                    out.write(data)
+                save_read(a.file, a.address, data)
                 print(f"{len(data)} bytes from 0x{a.address:04X} saved to {a.file}")
             elif a.cmd == "verify":
                 rc = report(compare(image, t.read), len(image))

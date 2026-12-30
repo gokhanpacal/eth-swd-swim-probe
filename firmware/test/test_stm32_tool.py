@@ -56,6 +56,13 @@ assert rc == 0 and "65536 bytes match" in o and s.flash == full and s.running, o
 rc, o = run(s, "verify", hexfile("v.hex", (B + 1020, full[1020:1027] + bytes([full[1027] ^ 1]))))
 assert rc == 1 and "1 of 8 bytes differ, first at 0x08000403" in o and s.flash == full and s.running, o
 
+# a backup saved as HEX can be written back
+rc, o = run(s, "read", hex(B), "0x10000", path("backup.hex"))
+assert rc == 0, o
+s = SimStm32()
+rc, o = run(s, "flash", path("backup.hex"))
+assert rc == 0 and s.flash == full, o
+
 # refused without touching the chip
 for sim, name, msg in ((SimStm32(), hexfile("c.hex", (B + 65535, b"\1\2")), "outside"),
                        (SimStm32(), hexfile("d.hex", (0x8000, b"\1")), "outside"),

@@ -90,6 +90,14 @@ for text, msg in ((ihex([(0x4800, b"\xAA")]), "outside"), (ihex([(0x9FFF, b"\1\2
     assert rc == 1 and msg in o, (msg, o)
 assert dump(0x8000, 0x2000) == full
 
+# a backup saved as HEX can be written back
+rc, o = run("read", "0x8000", "0x2000", path("backup.HEX"))
+assert rc == 0, o
+rc, o = run("--part", "stm8s103f3", "flash", put("a.hex", ihex([(0x8000, b"\x55" * 16)])))
+assert rc == 0 and dump(0x8000, 0x2000) != full, o
+rc, o = run("--part", "stm8s103f3", "flash", path("backup.HEX"))
+assert rc == 0 and dump(0x8000, 0x2000) == full, o
+
 link.p.stdin.close()
 link.p.wait(5)
 print("tool test passed")

@@ -171,12 +171,13 @@ STM32 family also needs its OpenOCD target file.
 
 Both tools need only Python 3. Add `--host 192.168.1.50` before the command to use an address. `flash` takes Intel HEX
 or S-record files, writes only what differs, verifies it and starts the program.
+`read` saves Intel HEX if the file name ends in `.hex` or `.ihx`, so `flash` can write it back, and plain binary otherwise.
 
 ### STM32F1
 
 ```sh
 python tools/stm32.py info                                   # identify the chip, does not reset it
-python tools/stm32.py read 0x08000000 0x10000 backup.bin
+python tools/stm32.py read 0x08000000 0x10000 backup.hex
 python tools/stm32.py flash firmware.hex
 python tools/stm32.py verify firmware.hex                    # compare only, writes nothing
 ```
@@ -191,7 +192,7 @@ OpenOCD cannot use SWIM through a CMSIS-DAP probe, so STM8S chips have their own
 ```sh
 python tools/stm8.py lines                                   # check the wiring
 python tools/stm8.py info                                    # test the connection, writes nothing
-python tools/stm8.py read 0x8000 0x2000 backup.bin
+python tools/stm8.py read 0x8000 0x2000 backup.hex
 python tools/stm8.py --part stm8s103f3 flash firmware.hex
 python tools/stm8.py verify firmware.hex                     # compare only, writes nothing
 ```
