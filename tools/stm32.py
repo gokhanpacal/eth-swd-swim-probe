@@ -13,7 +13,7 @@ import struct
 import sys
 import time
 
-from stm8 import Error, TcpLink, load
+from stm8 import Error, TcpLink, compare, load, report
 
 FLASH = 0x08000000
 # DBGMCU device id: name, page bytes
@@ -188,10 +188,12 @@ def main(argv=None, link=None):
     r.add_argument("file")
     f = c.add_parser("flash", help="write a file to flash, verify and start it")
     f.add_argument("file")
+    v = c.add_parser("verify", help="compare a file with the chip, writes nothing")
+    v.add_argument("file")
     c.add_parser("reset", help="restart the program in the chip")
     a = p.parse_args(argv)
     try:
-        image = load(a.file) if a.cmd == "flash" else None
+        image, rc = load(a.file) if a.cmd in ("flash", "verify") else None, 0
         t = Stm32(link or TcpLink(a.host), a.khz)
         t.connect()
         if a.cmd == "info":
@@ -208,6 +210,8 @@ def main(argv=None, link=None):
                 with open(a.file, "wb") as out:
                     out.write(data)
                 print(f"{len(data)} bytes from 0x{a.address:08X} saved to {a.file}")
+            elif a.cmd == "verify":
+                rc = report(compare(image, t.read), len(image))
             elif a.cmd == "flash":
                 t0 = time.monotonic()
                 n, total = t.program(image, lambda i, k: print(f"\rpage {i}/{k}", end="", flush=True))
@@ -224,7 +228,7 @@ def main(argv=None, link=None):
     except (Error, OSError) as e:
         print(f"\nerror: {e}", file=sys.stderr)
         return 1
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

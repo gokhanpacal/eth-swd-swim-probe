@@ -76,6 +76,13 @@ f = put("b.s19", srec([(0x8000 + i, full[i:i + 32]) for i in range(0, 0x2000, 32
 rc, o = run("--slow", "--part", "stm8s103f3", "flash", f)
 assert rc == 0 and dump(0x8000, 0x2000) == full, o
 
+# verify compares without writing
+rc, o = run("verify", f)
+assert rc == 0 and "8192 bytes match" in o, o
+rc, o = run("verify", put("v.hex", ihex([(0x8000, full[:15] + bytes([full[15] ^ 1]))])))
+assert rc == 1 and "1 of 16 bytes differ, first at 0x800F" in o, o
+assert dump(0x8000, 0x2000) == full
+
 # refused without touching the chip
 for text, msg in ((ihex([(0x4800, b"\xAA")]), "outside"), (ihex([(0x9FFF, b"\1\2")]), "outside"),
                   (ihex([(0x8000, b"\1")])[:-13], "cut off"), (":0180000001FF\n", "line 1"), ("", "no data")):

@@ -178,6 +178,7 @@ or S-record files, writes only what differs, verifies it and starts the program.
 python tools/stm32.py info                                   # identify the chip, does not reset it
 python tools/stm32.py read 0x08000000 0x10000 backup.bin
 python tools/stm32.py flash firmware.hex
+python tools/stm32.py verify firmware.hex                    # compare only, writes nothing
 ```
 
 Up to 512 KB. Other STM32 families, option bytes and read-out protected chips are not supported.
@@ -192,6 +193,7 @@ python tools/stm8.py lines                                   # check the wiring
 python tools/stm8.py info                                    # test the connection, writes nothing
 python tools/stm8.py read 0x8000 0x2000 backup.bin
 python tools/stm8.py --part stm8s103f3 flash firmware.hex
+python tools/stm8.py verify firmware.hex                     # compare only, writes nothing
 ```
 
 Option bytes, read-out protected chips, STM8L and debugging are not supported.
