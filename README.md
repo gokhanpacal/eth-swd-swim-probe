@@ -9,7 +9,7 @@ Program and debug STM32 (SWD) and program STM8 (SWIM) over Ethernet. STM32F407 +
 | Ethernet at 100 Mbit/s, ping, CMSIS-DAP over TCP | verified on hardware (DM-STF4BB V1.1 with R27 changed to 22 ohm) |
 | DHCP, link-local address, name lookup | address, renewal and name lookup verified with a small test server on a direct cable; link-local address is assigned, but not tested from a PC; not yet tried with a router |
 | SWD on real pins | memory, flash, stepping, breakpoints and watchpoints verified on an STM32F103 clone (Blue Pill), memory up to 2 MHz; OpenOCD not yet tested |
-| SWIM (STM8S programming) | reading, EEPROM and flash writing verified on a real STM8S103F3 |
+| SWIM (STM8S programming) | reading, EEPROM and flash writing, and loading and running a full program verified on a real STM8S103F3 |
 
 ## Wiring (STM32F4DISCOVERY)
 The DM-STF4BB (STM32F4DIS-BB) base board already connects its LAN8720 to these pins, plus nRST on PE2.
