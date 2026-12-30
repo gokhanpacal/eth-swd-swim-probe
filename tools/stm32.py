@@ -2,7 +2,7 @@
 
     python stm32.py info
     python stm32.py flash firmware.hex
-    python stm32.py read 0x08000000 0x10000 dump.bin
+    python stm32.py read 0x08000000 0x10000 backup.hex
     python stm32.py reset
 
 flash takes Intel HEX or S-record files. info does not disturb the running
@@ -13,7 +13,7 @@ import struct
 import sys
 import time
 
-from stm8 import Error, TcpLink, load
+from stm8 import Error, TcpLink, load, save_read
 
 FLASH = 0x08000000
 # DBGMCU device id: name, page bytes
@@ -182,7 +182,7 @@ def main(argv=None, link=None):
     p.add_argument("--khz", type=int, default=1000, help="SWD clock (default: %(default)s)")
     c = p.add_subparsers(dest="cmd", required=True)
     c.add_parser("info", help="identify the chip, writes nothing and does not reset it")
-    r = c.add_parser("read", help="save memory to a binary file")
+    r = c.add_parser("read", help="save memory to a file: Intel HEX if it ends in .hex or .ihx, else binary")
     r.add_argument("address", type=lambda s: int(s, 0))
     r.add_argument("length", type=lambda s: int(s, 0))
     r.add_argument("file")
@@ -205,8 +205,7 @@ def main(argv=None, link=None):
                 t.halt()
             if a.cmd == "read":
                 data = t.read(a.address, a.length)
-                with open(a.file, "wb") as out:
-                    out.write(data)
+                save_read(a.file, a.address, data)
                 print(f"{len(data)} bytes from 0x{a.address:08X} saved to {a.file}")
             elif a.cmd == "flash":
                 t0 = time.monotonic()
