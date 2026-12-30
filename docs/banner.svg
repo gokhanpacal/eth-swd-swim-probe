@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-label="ETH Probe: a PC programs and debugs STM32 and STM8 chips over Ethernet" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#13294b"/></linearGradient>
+    <linearGradient id="hot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#ffffff" stroke-opacity=".04"/></pattern>
+  </defs>
+  <rect width="1200" height="420" rx="22" fill="url(#bg)"/>
+  <rect width="1200" height="420" rx="22" fill="url(#grid)"/>
+  <text x="60" y="98" font-size="62" font-weight="700" fill="#ffffff">ETH <tspan fill="url(#hot)">Probe</tspan></text>
+  <text x="62" y="140" font-size="24" fill="#b6c6de">Debug STM32 and program STM8 over a network cable</text>
+
+  <g fill="none" stroke-width="4" stroke-linecap="round">
+    <path d="M290 285H480" stroke="#38bdf8"/>
+    <path d="M740 262C810 262 810 222 880 222" stroke="#34d399"/>
+    <path d="M740 308C810 308 810 348 880 348" stroke="#fbbf24"/>
+  </g>
+  <g font-size="17" font-weight="600" text-anchor="middle">
+    <text x="385" y="268" fill="#7dd3fc">Ethernet</text>
+    <text x="385" y="314" fill="#8fa3c0" font-weight="400" font-size="15">100 Mbit/s</text>
+    <text x="800" y="212" fill="#6ee7b7">SWD</text>
+    <text x="800" y="378" fill="#fcd34d">SWIM</text>
+  </g>
+
+  <g>
+    <circle r="6" fill="#e0f2fe" opacity="0"><set attributeName="opacity" to="1" begin="0s"/><animateMotion dur="1.6s" begin="0s" repeatCount="indefinite" path="M290 285H480"/></circle>
+    <circle r="6" fill="#e0f2fe" opacity="0"><set attributeName="opacity" to="1" begin="0.8s"/><animateMotion dur="1.6s" begin="0.8s" repeatCount="indefinite" path="M290 285H480" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/></circle>
+    <circle r="6" fill="#d1fae5" opacity="0"><set attributeName="opacity" to="1" begin="0s"/><animateMotion dur="1.8s" begin="0s" repeatCount="indefinite" path="M740 262C810 262 810 222 880 222"/></circle>
+    <circle r="6" fill="#d1fae5" opacity="0"><set attributeName="opacity" to="1" begin="0.9s"/><animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path="M740 262C810 262 810 222 880 222" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/></circle>
+    <circle r="6" fill="#fef3c7" opacity="0"><set attributeName="opacity" to="1" begin="0s"/><animateMotion dur="1.8s" begin="0s" repeatCount="indefinite" path="M740 308C810 308 810 348 880 348"/></circle>
+    <circle r="6" fill="#fef3c7" opacity="0"><set attributeName="opacity" to="1" begin="0.9s"/><animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path="M740 308C810 308 810 348 880 348" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/></circle>
+  </g>
+
+  <g fill="#101b30" stroke="#38bdf8" stroke-width="2.5">
+    <rect x="90" y="215" width="200" height="118" rx="10"/>
+    <path d="M70 350H310" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="190" y="264" font-size="22" font-weight="700" fill="#ffffff">Your PC</text>
+    <text x="190" y="290" font-size="14" fill="#b6c6de">OpenOCD, GDB, VS Code,</text>
+    <text x="190" y="309" font-size="14" fill="#b6c6de">CubeIDE, ETH Probe window</text>
+  </g>
+
+  <rect x="480" y="205" width="260" height="160" rx="14" fill="#0f2f2a" stroke="#34d399" stroke-width="2.5"/>
+  <g text-anchor="middle">
+    <text x="610" y="262" font-size="24" font-weight="700" fill="#ffffff">Probe</text>
+    <text x="610" y="291" font-size="16" fill="#b6e6d4">STM32F407 + LAN8720</text>
+    <text x="610" y="315" font-size="16" fill="#b6e6d4">CMSIS-DAP over TCP</text>
+  </g>
+  <g fill="#22c55e"><circle cx="504" cy="341" r="5"><animate attributeName="opacity" values="1;1;.2;.2" keyTimes="0;.5;.5;1" dur="1s" repeatCount="indefinite"/></circle><circle cx="522" cy="341" r="5" fill="#fb923c"/><circle cx="540" cy="341" r="5" fill="#ef4444"/><circle cx="558" cy="341" r="5" fill="#3b82f6"/></g>
+
+  <g stroke-width="5" stroke-linecap="round">
+    <path d="M905 177v-14M937 177v-14M969 177v-14M1001 177v-14M1033 177v-14M1065 177v-14M905 267v14M937 267v14M969 267v14M1001 267v14M1033 267v14M1065 267v14" stroke="#34d399" stroke-opacity=".55"/>
+    <path d="M905 308v-10M937 308v-10M969 308v-10M1001 308v-10M1033 308v-10M1065 308v-10M905 388v10M937 388v10M969 388v10M1001 388v10M1033 388v10M1065 388v10" stroke="#fbbf24" stroke-opacity=".55"/>
+  </g>
+  <rect x="880" y="177" width="210" height="90" rx="8" fill="#0d1526" stroke="#34d399" stroke-width="2.5"/>
+  <rect x="880" y="308" width="210" height="80" rx="8" fill="#0d1526" stroke="#fbbf24" stroke-width="2.5"/>
+  <g text-anchor="middle">
+    <text x="985" y="218" font-size="24" font-weight="700" fill="#ffffff">STM32</text>
+    <text x="985" y="244" font-size="15" fill="#b6c6de">program and debug</text>
+    <text x="985" y="346" font-size="24" font-weight="700" fill="#ffffff">STM8S</text>
+    <text x="985" y="371" font-size="15" fill="#b6c6de">program</text>
+  </g>
+</svg>
