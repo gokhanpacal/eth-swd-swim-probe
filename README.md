@@ -87,6 +87,17 @@ arm-none-eabi-gdb -ex "target extended-remote localhost:3333" firmware.elf
 
 For an STM32F103 clone with IDCODE 0x2BA01477 add `-c "set CPUTAPID 0x2ba01477"` before the target file.
 
+### VS Code
+[examples/bluepill](examples/bluepill) is a small STM32F103 project with a ready debug setup. It needs the C/C++ extension,
+OpenOCD as above and the compiler from STM32CubeIDE.
+
+1. Open that folder in VS Code (the folder itself, not the whole repository).
+2. Set the paths and the chip's IDCODE in its `.vscode/settings.json`.
+3. Press F5: it builds, starts OpenOCD, loads the program and stops at `main`.
+
+The probe is found by the name `ETH-PROBE`; to use an address change [openocd-eth-probe.cfg](firmware/openocd-eth-probe.cfg).
+The setup was verified with the extension's debug adapter on a Blue Pill clone, driven by a script instead of the VS Code window.
+
 ### Window
 Programs, backs up and resets STM8S and STM32F1 chips. It needs only Python 3 with Tkinter, not OpenOCD:
 

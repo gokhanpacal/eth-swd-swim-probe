@@ -1,0 +1,28 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug over the Ethernet probe",
+            "type": "cppdbg",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/build/firmware.elf",
+            "cwd": "${workspaceFolder}",
+            "MIMode": "gdb",
+            "miDebuggerPath": "${config:ethProbe.gdb}",
+            "miDebuggerServerAddress": "localhost:3333",
+            "useExtendedRemote": true,
+            "debugServerPath": "${config:ethProbe.openocd}/bin/openocd.exe",
+            "debugServerArgs": "-s \"${config:ethProbe.openocd}/share/openocd/scripts\" -f \"${workspaceFolder}/../../firmware/openocd-eth-probe.cfg\" -c \"set CPUTAPID ${config:ethProbe.idcode}\" -f ${config:ethProbe.target}",
+            "serverStarted": "Listening on port 3333 for gdb connections",
+            "filterStderr": true,
+            "serverLaunchTimeout": 15000,
+            "postRemoteConnectCommands": [
+                { "text": "-interpreter-exec console \"monitor reset halt\"" },
+                { "text": "-target-download" },
+                { "text": "-interpreter-exec console \"monitor reset halt\"" }
+            ],
+            "stopAtEntry": true
+        }
+    ]
+}

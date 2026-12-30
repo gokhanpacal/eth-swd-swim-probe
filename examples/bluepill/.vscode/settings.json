@@ -1,0 +1,8 @@
+{
+    // Paths on this PC: change them here only.
+    "ethProbe.openocd": "C:/Tools/openocd",
+    "ethProbe.gdb": "C:/ST/STM32CubeIDE_1.17.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740/tools/bin/arm-none-eabi-gdb.exe",
+    // OpenOCD target file, and the IDCODE: 0x1ba01477 for a genuine STM32F103, 0x2ba01477 for many clones.
+    "ethProbe.target": "target/st/stm32f1x.cfg",
+    "ethProbe.idcode": "0x2ba01477"
+}
