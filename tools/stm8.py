@@ -224,6 +224,26 @@ def save(path, parts):
         f.write(rec(0, 1, b""))
 
 
+def compare(image, read, step=1024):
+    """Compares {address: byte} with the chip. Returns [(address, expected, found)]."""
+    diff = []
+    for b in sorted({a - a % step for a in image}):
+        used = [a for a in range(b, b + step) if a in image]
+        got = read(used[0], used[-1] - used[0] + 1)
+        diff += [(a, image[a], got[a - used[0]]) for a in used if got[a - used[0]] != image[a]]
+    return diff
+
+
+def report(diff, total):
+    """Prints the result of compare() and returns the exit code."""
+    if not diff:
+        print(f"{total} bytes match")
+        return 0
+    a, want, got = diff[0]
+    print(f"{len(diff)} of {total} bytes differ, first at 0x{a:0{4 if a < 0x10000 else 8}X}: file {want:02X}, chip {got:02X}")
+    return 1
+
+
 def save_read(path, addr, data):
     """Saves memory as Intel HEX, which flash can write back, or as plain binary."""
     if path.lower().endswith((".hex", ".ihx")):
@@ -248,12 +268,14 @@ def main(argv=None, link=None):
     r.add_argument("file")
     f = c.add_parser("flash", help="write a file to flash/EEPROM, verify and start it")
     f.add_argument("file")
+    v = c.add_parser("verify", help="compare a file with the chip, writes nothing")
+    v.add_argument("file")
     c.add_parser("reset", help="restart the program in the chip")
     a = p.parse_args(argv)
     if a.cmd == "flash" and not a.part:
         p.error("flash needs --part")
     try:
-        image = load(a.file) if a.cmd == "flash" else None
+        image, rc = load(a.file) if a.cmd in ("flash", "verify") else None, 0
         t = Stm8(link or TcpLink(a.host))
         if a.cmd == "lines":
             for name, v, unit in zip(("SWIM", "NRST"), t.lines(), ("ns", "us")):
@@ -270,6 +292,8 @@ def main(argv=None, link=None):
                 data = t.read(a.address, a.length)
                 save_read(a.file, a.address, data)
                 print(f"{len(data)} bytes from 0x{a.address:04X} saved to {a.file}")
+            elif a.cmd == "verify":
+                rc = report(compare(image, t.read), len(image))
             elif a.cmd == "flash":
                 t0 = time.monotonic()
                 n, total = t.program(image, a.part, lambda i, k: print(f"\rblock {i}/{k}", end="", flush=True))
@@ -284,7 +308,7 @@ def main(argv=None, link=None):
     except (Error, OSError) as e:
         print(f"\nerror: {e}", file=sys.stderr)
         return 1
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

@@ -50,6 +50,12 @@ rc, o = run(s, "read", hex(B + 3), "5001", path("d.bin"))
 assert rc == 0 and open(path("d.bin"), "rb").read() == full[3:5004], o
 assert run(s, "reset")[0] == 0 and s.running
 
+# verify compares without writing
+rc, o = run(s, "verify", hexfile("b.hex", (B, full)))
+assert rc == 0 and "65536 bytes match" in o and s.flash == full and s.running, o
+rc, o = run(s, "verify", hexfile("v.hex", (B + 1020, full[1020:1027] + bytes([full[1027] ^ 1]))))
+assert rc == 1 and "1 of 8 bytes differ, first at 0x08000403" in o and s.flash == full and s.running, o
+
 # a backup saved as HEX can be written back
 rc, o = run(s, "read", hex(B), "0x10000", path("backup.hex"))
 assert rc == 0, o
